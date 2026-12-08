@@ -9,9 +9,10 @@ There are no accounts and no backend: everything runs and stays in the browser.
   remaining time is also shown in the tab title.
 - **Focus / break cycles**: 15 / 25 / 50 / 90-minute presets or a custom length, with
   breaks that can start automatically, a gentle chime, and `+5 min` extensions.
-- **Generative lofi**: endless music composed live with the Web Audio API (jazzy chords,
-  swung drums, bass, sparse melody, tape wow, vinyl crackle). It needs no audio files.
-- **Library**: optional free-licence tracks with crossfades. See `public/tracks/README.md`.
+- **Four generated music styles**: Lofi Beats, Ambient Drift, Soft Piano and Electronic
+  Pulse, all composed live with the Web Audio API, so no audio files or licences are
+  needed. **Shuffle** starts each session with a random style and moves to another
+  roughly every 8 minutes.
 - **Noise**: brown, pink or white, mixed under the music.
 - **Focus modulation**: optional rapid amplitude modulation (16 Hz for focus, 8 Hz for
   relax) at Off, Low or High intensity.
@@ -33,9 +34,10 @@ host (Vercel, Netlify, Cloudflare Pages).
 
 ```
 src/
-  audio/        AudioEngine (mixer + modulation), LofiGenerator, TrackPlayer, dsp helpers
+  audio/        AudioEngine (mixer + modulation), MusicGenerator (clock + instruments),
+                styles (the four styles' harmony and patterns), dsp helpers
   timer/        useTimer (timestamp-based, drift-free), formatting
-  components/   TimerDisc, SoundPanel, DurationPicker, FocusView, shared controls
+  components/   TimerDisc, SettingsPanel (General | Advanced), DurationPicker, FocusView, controls
   store/        persisted settings and session history (localStorage)
 ```
 

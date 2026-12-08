@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AudioEngine, type Track } from './audio/AudioEngine';
-import { TrackPlayer } from './audio/TrackPlayer';
-import { Card, Toggle } from './components/controls';
+import { AudioEngine, type StyleId } from './audio/AudioEngine';
+import { Card } from './components/controls';
 import { DurationPicker } from './components/DurationPicker';
 import { FocusView } from './components/FocusView';
-import { SoundPanel } from './components/SoundPanel';
+import { SettingsPanel } from './components/SettingsPanel';
 import { TimerDisc } from './components/TimerDisc';
 import { addSession, loadHistory, summarize } from './store/history';
 import { DEFAULT_SETTINGS } from './store/settings';
@@ -22,8 +21,7 @@ export default function App() {
   const [settings, update] = usePersistentState('focus-timer:settings', DEFAULT_SETTINGS);
   const [engine] = useState(() => new AudioEngine());
   const [history, setHistory] = useState(loadHistory);
-  const [libraryCount, setLibraryCount] = useState(0);
-  const [nowPlaying, setNowPlaying] = useState<Track | null>(null);
+  const [playingStyle, setPlayingStyle] = useState<StyleId>(settings.style);
   const [previewing, setPreviewing] = useState(false);
   const [focusView, setFocusView] = useState(false);
   /** Focus time accumulated since the last break. */
@@ -50,7 +48,7 @@ export default function App() {
   });
 
   const active = timer.status === 'running' || timer.status === 'paused';
-  const soundMode = timer.phase === 'break' && active ? 'break' : settings.soundMode;
+  const isBreak = timer.phase === 'break' && active;
   const stats = summarize(history);
   const continuousFocusMs =
     focusRunMs + (timer.phase === 'focus' && active ? timer.durationMs - timer.remainingMs : 0);
@@ -59,22 +57,24 @@ export default function App() {
   // ---------- effects ----------
 
   useEffect(() => {
-    engine.onNowPlaying = setNowPlaying;
-    void TrackPlayer.loadManifest().then((t) => setLibraryCount(t.length));
+    engine.onStyleChange = setPlayingStyle;
     if (import.meta.env.DEV) (window as unknown as { __engine: AudioEngine }).__engine = engine;
   }, [engine]);
 
   useEffect(() => {
     engine.configure({
-      mode: soundMode,
-      source: settings.source === 'library' && libraryCount > 0 ? 'library' : 'generated',
+      style: settings.style,
+      shuffle: settings.shuffle,
+      isBreak,
       musicVolume: settings.musicVolume,
+      breakVolume: settings.breakVolume,
+      calmBreaks: settings.calmBreaks,
       noiseType: settings.noiseType,
       noiseVolume: settings.noiseVolume,
       modulation: settings.modulation,
       vinyl: settings.vinyl,
     });
-  }, [engine, soundMode, settings.source, settings.musicVolume, settings.noiseType, settings.noiseVolume, settings.modulation, settings.vinyl, libraryCount]);
+  }, [engine, isBreak, settings.style, settings.shuffle, settings.musicVolume, settings.breakVolume, settings.calmBreaks, settings.noiseType, settings.noiseVolume, settings.modulation, settings.vinyl]);
 
   // The remaining time in the tab title, visible from any other tab.
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function App() {
       setNudgeSnoozedAt(-Infinity);
     }
     setPreviewing(false);
-    engine.configure({ mode: phase === 'break' ? 'break' : settings.soundMode });
+    engine.configure({ isBreak: phase === 'break' });
     void engine.play();
     timer.start(phase, duration);
   }
@@ -147,6 +147,12 @@ export default function App() {
       case 'done':
         return startPhase(timer.phase === 'focus' ? 'break' : 'focus');
     }
+  }
+
+  function selectStyle(style: StyleId) {
+    update({ style });
+    engine.selectStyle(style);
+    if (!engine.isPlaying) setPlayingStyle(style);
   }
 
   function togglePreview() {
@@ -325,29 +331,17 @@ export default function App() {
         </Card>
 
         <div className="flex flex-col gap-6">
-          <SoundPanel
+          <SettingsPanel
             settings={settings}
             update={update}
-            libraryCount={libraryCount}
-            nowPlaying={nowPlaying}
+            onSelectStyle={selectStyle}
+            playingStyle={playingStyle}
             audible={active || previewing}
             canPreview={!active}
             previewing={previewing}
             onTogglePreview={togglePreview}
+            onNotifyChange={(on) => void setNotify(on)}
           />
-
-          <Card title="Options">
-            <Toggle label="Show digits" hint="Hide them if the numbers feel stressful" checked={settings.showDigits} onChange={(showDigits) => update({ showDigits })} />
-            <Toggle label="Gentle chime" hint="A soft bell when a session ends" checked={settings.chime} onChange={(chime) => update({ chime })} />
-            <Toggle label="Start breaks automatically" checked={settings.autoStartBreak} onChange={(autoStartBreak) => update({ autoStartBreak })} />
-            <Toggle label="Start next focus automatically" checked={settings.autoStartFocus} onChange={(autoStartFocus) => update({ autoStartFocus })} />
-            <Toggle label="Notify me" hint="A notification when a session ends while this tab is hidden" checked={settings.notify} onChange={(on) => void setNotify(on)} />
-          </Card>
-
-          <p className="px-2 text-xs leading-relaxed text-slate-600">
-            Shortcuts: <kbd className="rounded border border-slate-700 px-1">Space</kbd> start / pause ·{' '}
-            <kbd className="rounded border border-slate-700 px-1">F</kbd> focus view
-          </p>
         </div>
       </main>
 
